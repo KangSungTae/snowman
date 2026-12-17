@@ -7,6 +7,6 @@ esbuild.buildSync({
   entryPoints: ['server.js'], bundle: true, platform: 'node', format: 'cjs',
   outfile: 'dist/bundle.js', define: { EMBED_HTML: JSON.stringify(html) },
 });
-fs.writeFileSync('dist/sea-config.json', JSON.stringify({ main: 'dist/bundle.js', output: 'dist/snowfight.exe', disableExperimentalSEAWarning: true }));
+fs.writeFileSync('dist/sea-config.json', JSON.stringify({ main: 'dist/bundle.js', output: process.env.OUT || 'dist/snowfight.exe', disableExperimentalSEAWarning: true }));
 execSync('node --build-sea dist/sea-config.json', { stdio: 'inherit' });
-console.log('완료: dist/snowfight.exe');
+console.log('완료:', process.env.OUT || 'dist/snowfight.exe');
