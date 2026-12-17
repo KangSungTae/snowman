@@ -191,7 +191,7 @@ function frame(now) {
   ctx.font = '15px sans-serif';
   feed.forEach((f, i) => { ctx.globalAlpha = Math.min(1, f.t); ctx.fillStyle = '#34495e'; ctx.fillText('💥 ' + f.text, 16, 28 + i * 22); });
   ctx.globalAlpha = 1;
-  if (state.ho === myId && myId) { ctx.textAlign = 'left'; ctx.font = '13px sans-serif'; ctx.fillStyle = '#1b2a3a'; ctx.fillText('[방장] V: 마우스 위치에 허수아비 추가 · C: 허수아비 모두 제거 · 맞으면 데미지 표시 (체력 ' + MAX_HP + ')', 16, H - 12); }
+  if (state.ho === myId && myId) { ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#1b2a3a'; ctx.fillText('[방장] V: 허수아비 추가 (마우스 위치)', 16, H - 30); ctx.fillText('C: 허수아비 모두 제거 · 체력 ' + MAX_HP, 16, H - 14); }
   // 무기 HUD
   ctx.textAlign = 'center';
   weapons.forEach((w, i) => {
