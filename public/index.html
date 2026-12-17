@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>⛄ 눈싸움</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b2a3a;color:#fff;font-family:'Malgun Gothic',sans-serif;overflow:hidden}
+  canvas{display:block;margin:auto;position:absolute;inset:0;cursor:crosshair}
+  #join{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1b2a3acc;gap:14px;z-index:2}
+  #join h1{margin:0;font-size:48px}
+  #join input{font-size:20px;padding:10px 14px;border-radius:8px;border:0;text-align:center}
+  #join button{font-size:20px;padding:10px 28px;border:0;border-radius:8px;background:#3498db;color:#fff;cursor:pointer}
+  #join p{opacity:.8;line-height:1.7;text-align:center}
+</style>
+</head>
+<body>
+<div id="join">
+  <h1>⛄ 눈싸움</h1>
+  <input id="name" maxlength="10" placeholder="이름 입력" autofocus>
+  <button id="go">입장</button>
+  <p>방향키: 이동 &nbsp;|&nbsp; 마우스: 조준<br>좌클릭: 눈덩이 던지기 &nbsp;|&nbsp; 우클릭: 0.1초간 눈 막기 (정면만, 반복 가능)<br>숫자키 1~4: 무기 교체 (속사 무기는 좌클릭 꾹 누르기)<br>팀전 · 눈덩이 5번 맞으면 탈락 · 상대 팀을 모두 쓰러뜨리면 승리</p>
+</div>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W = 1200, H = 700, PR = 16, MAX_HP = 10, obstacles = [], myId = null;
+let weapons = [], myWeapon = 0, firing = false, stage = { name: '', bg: '#eaf4fb', grid: '#d3e5f2', ice: false }, stageBanner = 0;
+let ws, state = { p: [], b: [] }, disp = new Map(), fx = [], feed = [];
+let scale = 1, mouse = { x: 0, y: 0 }, myBlockUntil = 0, teamNames = ["빨강팀","파랑팀"];
+const keys = { u: 0, d: 0, l: 0, r: 0 };
+
+function resize() {
+  scale = Math.min(innerWidth / W, innerHeight / H);
+  cv.width = W * scale; cv.height = H * scale;
+  cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
+  cv.style.left = (innerWidth - cv.width) / 2 + 'px'; cv.style.top = (innerHeight - cv.height) / 2 + 'px';
+  cv.style.margin = 0;
+}
+addEventListener('resize', resize); resize();
+
+function join() {
+  const name = document.getElementById('name').value.trim() || '눈사람';
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name }));
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'welcome') {
+      ({ id: myId, W, H, PR, MAX_HP, teamNames, weapons } = m); resize();
+      document.getElementById('join').style.display = 'none';
+    } else if (m.t === 'stage') {
+      stage = m; obstacles = m.obstacles; stageBanner = 3; fx = [];
+    } else if (m.t === 's') {
+      state = m;
+      for (const ev of m.e) {
+        fx.push({ ...ev, t: 0 });
+        if (ev.k === 'kill') feed.push({ text: `${ev.by || '?'} ➜ ${ev.who}`, t: 5 });
+      }
+    }
+  };
+  ws.onclose = () => { document.getElementById('join').style.display = 'flex'; document.querySelector('#join h1').textContent = '연결 끊김 — 새로고침'; };
+}
+document.getElementById('go').onclick = join;
+document.getElementById('name').onkeydown = e => { if (e.key === 'Enter') join(); };
+
+// ---- 입력 ----
+const KEYMAP = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' };
+addEventListener('keydown', e => { if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); } });
+addEventListener('keyup', e => { if (KEYMAP[e.key]) keys[KEYMAP[e.key]] = 0; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+function setMouse(e) {
+  const r = cv.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) / scale; mouse.y = (e.clientY - r.top) / scale;
+}
+addEventListener('mousemove', setMouse);
+cv.addEventListener('mousedown', e => {
+  setMouse(e);
+  if (e.button === 0) { firing = true; send({ t: 'throw', a: aim() }); }
+  else if (e.button === 2) { send({ t: "block" }); myBlockUntil = performance.now() + 100; }
+});
+addEventListener('mouseup', e => { if (e.button === 0) firing = false; });
+addEventListener('keydown', e => {
+  if (state.ho === myId && myId) { // 방장 전용: V 허수아비 추가(마우스 위치), C 전부 제거
+    if (e.key === 'v' || e.key === 'V') send({ t: 'dummy', op: 'add', x: mouse.x, y: mouse.y });
+    if (e.key === 'c' || e.key === 'C') send({ t: 'dummy', op: 'clear' });
+  }
+  const w = '1234'.indexOf(e.key); if (w >= 0 && w < weapons.length) { myWeapon = w; send({ t: 'weapon', w }); } });
+addEventListener('blur', () => { firing = false; for (const k in keys) keys[k] = 0; });
+
+function me() { return disp.get(myId); }
+function aim() { const m = me(); return m ? Math.atan2(mouse.y - m.y, mouse.x - m.x) : 0; }
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+setInterval(() => {
+  if (!myId) return;
+  send({ t: 'in', k: keys, a: aim() });
+  if (firing && weapons[myWeapon] && weapons[myWeapon].auto) send({ t: 'throw', a: aim() });
+}, 1000 / 30);
+
+// ---- 그리기 ----
+function drawPlayer(p, isMe) {
+  const { x, y } = p;
+  ctx.save(); ctx.translate(x, y);
+  if (p.dead) ctx.globalAlpha = 0.25;
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, PR * .7, PR, PR * .45, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = p.c; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, 0, PR, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.rotate(p.a);
+  ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(PR * .55, -5, 2.5, 0, 7); ctx.arc(PR * .55, 5, 2.5, 0, 7); ctx.fill(); // 눈
+  ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.moveTo(PR * .7, -3); ctx.lineTo(PR * 1.25, 0); ctx.lineTo(PR * .7, 3); ctx.fill(); // 코
+  if (p.b && !p.dead) { // 방패
+    ctx.strokeStyle = '#9fe3ff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, PR + 9, -1.4, 1.4); ctx.stroke();
+    ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, PR + 9, -1.4, 1.4); ctx.stroke();
+  }
+  ctx.restore();
+  // 이름 + 체력
+  ctx.textAlign = 'center'; ctx.font = (isMe ? 'bold ' : '') + '13px sans-serif';
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0006'; ctx.lineWidth = 3;
+  ctx.strokeText(p.n, x, y - PR - 18); ctx.fillText(p.n, x, y - PR - 18);
+  ctx.fillStyle = '#0005'; ctx.fillRect(x - 22, y - PR - 14, 44, 6);
+  ctx.fillStyle = p.hp / MAX_HP > .4 ? '#ff5470' : '#ff9800'; ctx.fillRect(x - 22, y - PR - 14, 44 * Math.max(0, p.hp) / MAX_HP, 6);
+}
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  // 보간
+  const seen = new Set();
+  for (const p of state.p) {
+    seen.add(p.id);
+    let d = disp.get(p.id);
+    if (!d) d = { ...p }; else {
+      const k = Math.min(1, dt * 18);
+      const jump = Math.hypot(p.x - d.x, p.y - d.y) > 100;
+      d.x = jump ? p.x : d.x + (p.x - d.x) * k; d.y = jump ? p.y : d.y + (p.y - d.y) * k;
+      Object.assign(d, { n: p.n, c: p.c, tm: p.tm, a: p.a, b: p.b, hp: p.hp, s: p.s, dead: p.dead });
+    }
+    disp.set(p.id, d);
+  }
+  for (const id of disp.keys()) if (!seen.has(id)) disp.delete(id);
+  // 내 캐릭터 조준은 로컬 마우스 우선 (반응성)
+  const m = me(); if (m) { m.a = aim(); m.b = performance.now() < myBlockUntil && !m.dead ? 1 : 0; }
+
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = stage.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = stage.grid; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.strokeStyle = '#5b7a91'; ctx.lineWidth = 6; ctx.strokeRect(0, 0, W, H);
+
+  for (const o of obstacles) { // 눈더미 / 눈 벽
+    ctx.fillStyle = '#c5d9e8'; ctx.strokeStyle = '#9db8cc'; ctx.lineWidth = 3;
+    if (o.r) {
+      ctx.beginPath(); ctx.arc(o.x, o.y + 4, o.r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillRect(o.x, o.y + 4, o.w, o.h);
+      ctx.fillStyle = '#fff'; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.strokeRect(o.x, o.y, o.w, o.h);
+    }
+  }
+  for (const p of disp.values()) if (p.id !== myId) drawPlayer(p, false);
+  if (m) drawPlayer(m, true);
+
+  for (const b of state.b) { // 눈덩이
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#7a9bb5'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b[0], b[1], b[2], 0, 7); ctx.fill(); ctx.stroke();
+  }
+  // 이펙트
+  fx = fx.filter(f => (f.t += dt) < (f.k === 'dmg' ? 0.9 : 0.4));
+  for (const f of fx) {
+    const a = 1 - f.t / (f.k === 'dmg' ? 0.9 : 0.4);
+    ctx.globalAlpha = a;
+    if (f.k === 'block') { ctx.strokeStyle = '#4fc3f7'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, 6 + f.t * 60, 0, 7); ctx.stroke(); }
+    else if (f.k === 'hit') { ctx.fillStyle = '#ff5470'; for (let i = 0; i < 6; i++) { const an = i * 1.05; ctx.fillRect(f.x + Math.cos(an) * f.t * 100, f.y + Math.sin(an) * f.t * 100, 5, 5); } }
+    else if (f.k === 'dmg') { ctx.fillStyle = '#ff3d00'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = a; ctx.strokeText('-' + f.v, f.x, f.y - 24 - f.t * 70); ctx.fillText('-' + f.v, f.x, f.y - 24 - f.t * 70); }
+    else if (f.k === 'kill') { ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💥', f.x, f.y - f.t * 60); }
+    else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x, f.y, 4 + f.t * 20, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  // 점수판
+  const list = [...disp.values()].filter(p => p.tm !== 2).sort((a, b) => b.s - a.s);
+  ctx.fillStyle = '#0008'; ctx.fillRect(W - 190, 10, 180, 28 + list.length * 22);
+  ctx.textAlign = 'left'; ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('킬 수', W - 180, 30);
+  ctx.font = '14px sans-serif';
+  list.forEach((p, i) => {
+    ctx.fillStyle = p.c; ctx.fillRect(W - 180, 44 + i * 22, 8, 12);
+    ctx.fillStyle = p.id === myId ? '#ffe082' : '#fff';
+    ctx.fillText(p.n, W - 166, 55 + i * 22); ctx.textAlign = 'right'; ctx.fillText(p.s, W - 20, 55 + i * 22); ctx.textAlign = 'left';
+  });
+  // 킬 피드
+  feed = feed.filter(f => (f.t -= dt) > 0);
+  ctx.font = '15px sans-serif';
+  feed.forEach((f, i) => { ctx.globalAlpha = Math.min(1, f.t); ctx.fillStyle = '#34495e'; ctx.fillText('💥 ' + f.text, 16, 28 + i * 22); });
+  ctx.globalAlpha = 1;
+  if (state.ho === myId && myId) { ctx.textAlign = 'left'; ctx.font = '13px sans-serif'; ctx.fillStyle = '#1b2a3a'; ctx.fillText('[방장] V: 마우스 위치에 허수아비 추가 · C: 허수아비 모두 제거 · 맞으면 데미지 표시 (체력 ' + MAX_HP + ')', 16, H - 12); }
+  // 무기 HUD
+  ctx.textAlign = 'center';
+  weapons.forEach((w, i) => {
+    const bx = W / 2 - weapons.length * 70 + i * 140, by = H - 62, on = i === myWeapon;
+    ctx.fillStyle = on ? '#1b2a3acc' : '#1b2a3a77'; ctx.fillRect(bx, by, 132, 50);
+    if (on) { ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, 132, 50); }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.fillText((i + 1) + '. ' + w.name, bx + 66, by + 20);
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#cfd8dc'; ctx.fillText(w.desc, bx + 66, by + 38);
+  });
+  if (stageBanner > 0) { stageBanner -= dt; ctx.globalAlpha = Math.min(1, stageBanner); ctx.fillStyle = '#1b2a3a'; ctx.font = 'bold 30px sans-serif'; ctx.fillText('스테이지: ' + stage.name, W / 2, 70); ctx.globalAlpha = 1; }
+  ctx.textAlign = 'center';
+  if (state.tw) { // 팀 현황
+    ctx.font = 'bold 20px sans-serif';
+    [0, 1].forEach(t => { ctx.fillStyle = t ? '#3498db' : '#e74c3c'; ctx.fillText(teamNames[t] + ' 생존 ' + state.al[t] + ' (승 ' + state.tw[t] + ')', W / 2 + (t ? 130 : -130), 28); });
+  }
+  const big = (txt, sub) => { ctx.fillStyle = '#0007'; ctx.fillRect(0, H / 2 - 70, W, 130); ctx.fillStyle = '#fff'; ctx.font = 'bold 44px sans-serif'; ctx.fillText(txt, W / 2, H / 2 - 5); ctx.font = '20px sans-serif'; ctx.fillText(sub, W / 2, H / 2 + 35); };
+  if (state.ph === 'waiting') big('상대 팀을 기다리는 중…', '양 팀에 한 명 이상 있어야 시작합니다');
+  else if (state.ph === 'over') big(state.win < 0 ? '무승부!' : teamNames[state.win] + ' 승리!', '잠시 후 다음 라운드');
+  else if (m && m.dead) { ctx.fillStyle = '#fff'; ctx.font = 'bold 28px sans-serif'; ctx.strokeStyle = '#0008'; ctx.lineWidth = 4; ctx.strokeText('탈락! 다음 라운드까지 관전', W / 2, H - 30); ctx.fillText('탈락! 다음 라운드까지 관전', W / 2, H - 30); }
+  ctx.textAlign = 'left';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
