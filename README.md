@@ -1,7 +1,17 @@
+<div align="center">
+
 # ⛄ snowman — 팀 눈싸움
 
-같은 네트워크(LAN)의 사람들끼리 브라우저로 즐기는 **실시간 팀 눈싸움 게임**입니다.
-한 명이 서버를 띄우면 나머지는 주소만 입력해서 접속합니다.
+**같은 네트워크의 사람들끼리 브라우저로 즐기는 실시간 팀 눈싸움.**
+한 명이 `exe`를 실행하면, 나머지는 주소만 입력해서 바로 접속합니다.
+
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![Canvas](https://img.shields.io/badge/Canvas-2D-E34F26?style=flat-square&logo=html5&logoColor=white)
+![Realtime](https://img.shields.io/badge/multiplayer-LAN%20realtime-blue?style=flat-square)
+![Server authoritative](https://img.shields.io/badge/netcode-server%20authoritative-informational?style=flat-square)
+![Built with Claude](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757?style=flat-square&logo=anthropic&logoColor=white)
+
+</div>
 
 | 접속 화면 | 전투 화면 |
 |---|---|
@@ -62,3 +72,9 @@ node build.js       # dist/snowfight.exe 생성 (Node 단일 실행 파일)
 - `public/index.html` — 클라이언트(캔버스 렌더링, 입력)
 
 서버가 모든 판정을 처리(서버 권위)하므로 클라이언트 조작으로 치팅하기 어렵습니다.
+
+## 만들면서 알게 된 것
+
+- **실시간 게임은 결국 '누가 진실을 갖고 있느냐'의 문제입니다.** 이동, 충돌, 판정을 모두 서버가 결정하게 하자 동기화 문제와 치팅 문제가 함께 풀렸습니다.
+- **규칙 하나가 게임의 성격을 바꿉니다.** 0.1초 막기, 체력 30, 아군 통과 같은 숫자를 조금씩 바꾸는 것만으로 공격적인 게임과 신중한 게임 사이를 오갔습니다.
+- **사람을 모으는 비용이 재미보다 먼저입니다.** 설치 없이 주소 하나로 들어오게 만든 게 가장 효과적인 기능이었습니다.
