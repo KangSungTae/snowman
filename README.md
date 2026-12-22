@@ -11,6 +11,12 @@
 ![Server authoritative](https://img.shields.io/badge/netcode-server%20authoritative-informational?style=flat-square)
 ![Built with Claude](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757?style=flat-square&logo=anthropic&logoColor=white)
 
+<br/>
+
+[![⬇ snowfight.exe 다운로드](https://img.shields.io/badge/%E2%AC%87%20snowfight.exe%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Windows%20%C2%B7%2095MB-1E88E5?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/KangSungTae/snowman/releases/download/v1.0.0/snowfight.exe)
+
+<sub>한 명이 실행하면, 같은 Wi-Fi의 친구들은 화면에 뜬 주소로 브라우저 접속 · Node.js 설치 불필요</sub>
+
 </div>
 
 | 접속 화면 | 전투 화면 |
