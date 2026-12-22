@@ -16,7 +16,7 @@
 
 [![▶ 브라우저에서 혼자 하기](https://img.shields.io/badge/%E2%96%B6%20%EB%B8%8C%EB%9D%BC%EC%9A%B0%EC%A0%80%EC%97%90%EC%84%9C%20%ED%98%BC%EC%9E%90%20%ED%95%98%EA%B8%B0-%EB%B4%87%EA%B3%BC%20%EB%8C%80%EC%A0%84-27AE60?style=for-the-badge)](https://kangsungtae.github.io/snowman/)
 &nbsp;
-[![⬇ snowfight.exe 다운로드](https://img.shields.io/badge/%E2%AC%87%20snowfight.exe%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Windows%20%C2%B7%2095MB-1E88E5?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/KangSungTae/snowman/releases/download/v1.0.0/snowfight.exe)
+[![⬇ snowfight.exe 다운로드](https://img.shields.io/badge/%E2%AC%87%20snowfight.exe%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Windows%20%C2%B7%2095MB-1E88E5?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/KangSungTae/snowman/releases/latest/download/snowfight.exe)
 
 <sub>혼자 하기: 링크만 누르면 끝 (1대1~3대3, 쉬움·보통·어려움) · 같이 하기: 한 명이 exe 실행 → 같은 Wi-Fi 친구들은 주소로 접속</sub>
 
