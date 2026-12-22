@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "test": "node sim-test.js",
+    "build": "node build.js",
+    "build:web": "node build-web.js"
   },
   "keywords": [],
   "author": "",

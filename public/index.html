@@ -10,22 +10,47 @@
   #join h1{margin:0;font-size:48px}
   #join input{font-size:20px;padding:10px 14px;border-radius:8px;border:0;text-align:center}
   #join button{font-size:20px;padding:10px 28px;border:0;border-radius:8px;background:#3498db;color:#fff;cursor:pointer}
-  #join p{opacity:.8;line-height:1.7;text-align:center}
+  #join p{opacity:.8;line-height:1.7;text-align:center;margin:4px 0}
+  #join .modes{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+  #join .mode{background:#ffffff14;border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:240px}
+  #join .mode h2{margin:0;font-size:20px}
+  #join select{font-size:16px;padding:6px 10px;border-radius:6px;border:0}
+  #join .row{display:flex;gap:8px}
+  #join button.solo{background:#27ae60}
+  #join .note{font-size:14px;opacity:.75}
+  #join a{color:#9fd3ff}
 </style>
 </head>
 <body>
 <div id="join">
   <h1>⛄ 눈싸움</h1>
   <input id="name" maxlength="10" placeholder="이름 입력" autofocus>
-  <button id="go">입장</button>
-  <p>방향키: 이동 &nbsp;|&nbsp; 마우스: 조준<br>좌클릭: 눈덩이 던지기 &nbsp;|&nbsp; 우클릭: 0.1초간 눈 막기 (정면만, 반복 가능)<br>숫자키 1~4: 무기 교체 (속사 무기는 좌클릭 꾹 누르기)<br>팀전 · 눈덩이 5번 맞으면 탈락 · 상대 팀을 모두 쓰러뜨리면 승리</p>
+  <div class="modes">
+    <div class="mode">
+      <h2>🤖 혼자 하기</h2>
+      <div class="row">
+        <select id="size"><option value="1">1 대 1</option><option value="2">2 대 2</option><option value="3" selected>3 대 3</option></select>
+        <select id="level"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select>
+      </div>
+      <button id="solo" class="solo">봇과 대전</button>
+      <span class="note">설치 없이 브라우저에서 바로</span>
+    </div>
+    <div class="mode" id="multiBox">
+      <h2>👥 같이 하기</h2>
+      <button id="go">입장</button>
+      <span class="note">같은 네트워크의 친구들과</span>
+    </div>
+  </div>
+  <p>방향키: 이동 &nbsp;|&nbsp; 마우스: 조준<br>좌클릭: 눈덩이 던지기 &nbsp;|&nbsp; 우클릭: 0.1초간 눈 막기 (정면만, 반복 가능)<br>숫자키 1~4: 무기 교체 (속사 무기는 좌클릭 꾹 누르기)<br>팀전 · 체력 30 (기본 눈덩이 15번) · 상대 팀을 모두 쓰러뜨리면 승리</p>
 </div>
 <canvas id="c"></canvas>
+<script src="game-data.js"></script>
+<script src="game-core.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W = 1200, H = 700, PR = 16, MAX_HP = 10, obstacles = [], myId = null;
 let weapons = [], myWeapon = 0, firing = false, stage = { name: '', bg: '#eaf4fb', grid: '#d3e5f2', ice: false }, stageBanner = 0;
-let ws, state = { p: [], b: [] }, disp = new Map(), fx = [], feed = [];
+let ws, transport = null, solo = false, state = { p: [], b: [] }, disp = new Map(), fx = [], feed = [];
 let scale = 1, mouse = { x: 0, y: 0 }, myBlockUntil = 0, teamNames = ["빨강팀","파랑팀"];
 const keys = { u: 0, d: 0, l: 0, r: 0 };
 
@@ -38,29 +63,60 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-function join() {
-  const name = document.getElementById('name').value.trim() || '눈사람';
-  ws = new WebSocket(`ws://${location.host}`);
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name }));
-  ws.onmessage = e => {
-    const m = JSON.parse(e.data);
-    if (m.t === 'welcome') {
-      ({ id: myId, W, H, PR, MAX_HP, teamNames, weapons } = m); resize();
-      document.getElementById('join').style.display = 'none';
-    } else if (m.t === 'stage') {
-      stage = m; obstacles = m.obstacles; stageBanner = 3; fx = [];
-    } else if (m.t === 's') {
-      state = m;
-      for (const ev of m.e) {
-        fx.push({ ...ev, t: 0 });
-        if (ev.k === 'kill') feed.push({ text: `${ev.by || '?'} ➜ ${ev.who}`, t: 5 });
-      }
+// 서버(같이 하기)와 브라우저 엔진(혼자 하기)이 보내는 메시지를 같은 방식으로 처리
+function onMsg(m) {
+  if (m.t === 'welcome') {
+    ({ id: myId, W, H, PR, MAX_HP, teamNames, weapons } = m); resize();
+    document.getElementById('join').style.display = 'none';
+  } else if (m.t === 'stage') {
+    stage = m; obstacles = m.obstacles; stageBanner = 3; fx = [];
+  } else if (m.t === 's') {
+    state = m;
+    for (const ev of m.e) {
+      fx.push({ ...ev, t: 0 });
+      if (ev.k === 'kill') feed.push({ text: `${ev.by || '?'} ➜ ${ev.who}`, t: 5 });
     }
-  };
-  ws.onclose = () => { document.getElementById('join').style.display = 'flex'; document.querySelector('#join h1').textContent = '연결 끊김 — 새로고침'; };
+  }
+}
+const playerName = () => document.getElementById('name').value.trim() || '눈사람';
+
+function join() { // 같이 하기: 이 페이지를 띄운 서버에 접속
+  if (transport) return;
+  const name = playerName();
+  ws = new WebSocket(`ws://${location.host}`);
+  transport = { send: o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } };
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name }));
+  ws.onmessage = e => onMsg(JSON.parse(e.data));
+  ws.onclose = () => { transport = null; document.getElementById('join').style.display = 'flex'; document.querySelector('#join h1').textContent = '연결 끊김 — 새로고침'; };
+}
+
+const BOT_NAMES = ['펭귄', '북극곰', '눈토끼', '물개', '순록'];
+function startSolo() { // 혼자 하기: 같은 규칙 엔진을 브라우저 안에서 돌리고 봇을 채운다
+  if (transport) return;
+  const size = +document.getElementById('size').value, level = document.getElementById('level').value;
+  let localId = 0;
+  const game = SnowCore.createGame({ WEAPONS: SnowData.WEAPONS, STAGES: SnowData.STAGES,
+    send: (id, m) => { if (id === localId) onMsg(m); }, broadcast: onMsg });
+  localId = game.allocId();
+  game.join(localId, playerName(), 0);
+  for (let i = 1; i < size; i++) game.addBot(0, '아군 봇 ' + i, level);
+  for (let i = 0; i < size; i++) game.addBot(1, BOT_NAMES[i] + ' 봇', level);
+  transport = { send: o => game.handle(localId, o) };
+  solo = true;
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    game.step(dt);
+    onMsg(game.snapshot());
+  }, 1000 / 60);
 }
 document.getElementById('go').onclick = join;
-document.getElementById('name').onkeydown = e => { if (e.key === 'Enter') join(); };
+document.getElementById('solo').onclick = startSolo;
+document.getElementById('name').onkeydown = e => { if (e.key === 'Enter') (window.SOLO_ONLY ? startSolo : join)(); };
+if (window.SOLO_ONLY) { // 웹 배포판(서버 없음): 같이 하기는 exe 안내로 바꾼다
+  document.getElementById('multiBox').innerHTML = '<h2>👥 같이 하기</h2><span class="note">친구들과 하려면 한 명이<br><a href="https://github.com/KangSungTae/snowman/releases/latest" target="_blank">snowfight.exe</a>를 실행하세요</span>';
+}
+addEventListener('keydown', e => { if (solo && e.key === 'Escape') location.reload(); });
 
 // ---- 입력 ----
 const KEYMAP = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' };
@@ -88,7 +144,7 @@ addEventListener('blur', () => { firing = false; for (const k in keys) keys[k] =
 
 function me() { return disp.get(myId); }
 function aim() { const m = me(); return m ? Math.atan2(mouse.y - m.y, mouse.x - m.x) : 0; }
-function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function send(o) { if (transport) transport.send(o); }
 setInterval(() => {
   if (!myId) return;
   send({ t: 'in', k: keys, a: aim() });
@@ -191,7 +247,8 @@ function frame(now) {
   ctx.font = '15px sans-serif';
   feed.forEach((f, i) => { ctx.globalAlpha = Math.min(1, f.t); ctx.fillStyle = '#34495e'; ctx.fillText('💥 ' + f.text, 16, 28 + i * 22); });
   ctx.globalAlpha = 1;
-  if (state.ho === myId && myId) { ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#1b2a3a'; ctx.fillText('[방장] V: 허수아비 추가 (마우스 위치)', 16, H - 30); ctx.fillText('C: 허수아비 모두 제거 · 체력 ' + MAX_HP, 16, H - 14); }
+  if (solo) { ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#1b2a3a'; ctx.fillText('ESC: 메뉴로', 16, H - 14); }
+  else if (state.ho === myId && myId) { ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#1b2a3a'; ctx.fillText('[방장] V: 허수아비 추가 (마우스 위치)', 16, H - 30); ctx.fillText('C: 허수아비 모두 제거 · 체력 ' + MAX_HP, 16, H - 14); }
   // 무기 HUD
   ctx.textAlign = 'center';
   weapons.forEach((w, i) => {

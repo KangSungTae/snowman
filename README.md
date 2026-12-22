@@ -2,20 +2,23 @@
 
 # ⛄ snowman — 팀 눈싸움
 
-**같은 네트워크의 사람들끼리 브라우저로 즐기는 실시간 팀 눈싸움.**
-한 명이 `exe`를 실행하면, 나머지는 주소만 입력해서 바로 접속합니다.
+**브라우저로 즐기는 실시간 팀 눈싸움.**
+혼자서는 봇과 바로, 친구들과는 같은 네트워크에서 `exe` 하나로.
 
 ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Canvas](https://img.shields.io/badge/Canvas-2D-E34F26?style=flat-square&logo=html5&logoColor=white)
 ![Realtime](https://img.shields.io/badge/multiplayer-LAN%20realtime-blue?style=flat-square)
+![Bots](https://img.shields.io/badge/solo-bot%20AI%203%20levels-27AE60?style=flat-square)
 ![Server authoritative](https://img.shields.io/badge/netcode-server%20authoritative-informational?style=flat-square)
 ![Built with Claude](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757?style=flat-square&logo=anthropic&logoColor=white)
 
 <br/>
 
+[![▶ 브라우저에서 혼자 하기](https://img.shields.io/badge/%E2%96%B6%20%EB%B8%8C%EB%9D%BC%EC%9A%B0%EC%A0%80%EC%97%90%EC%84%9C%20%ED%98%BC%EC%9E%90%20%ED%95%98%EA%B8%B0-%EB%B4%87%EA%B3%BC%20%EB%8C%80%EC%A0%84-27AE60?style=for-the-badge)](https://kangsungtae.github.io/snowman/)
+&nbsp;
 [![⬇ snowfight.exe 다운로드](https://img.shields.io/badge/%E2%AC%87%20snowfight.exe%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Windows%20%C2%B7%2095MB-1E88E5?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/KangSungTae/snowman/releases/download/v1.0.0/snowfight.exe)
 
-<sub>한 명이 실행하면, 같은 Wi-Fi의 친구들은 화면에 뜬 주소로 브라우저 접속 · Node.js 설치 불필요</sub>
+<sub>혼자 하기: 링크만 누르면 끝 (1대1~3대3, 쉬움·보통·어려움) · 같이 하기: 한 명이 exe 실행 → 같은 Wi-Fi 친구들은 주소로 접속</sub>
 
 </div>
 
@@ -65,22 +68,34 @@
 
 눈밭 · 눈 벽 미로 · 얼음 호수(미끄러움) · 눈 요새 · 눈사람 숲
 
-## 소스에서 실행 / exe 빌드
+## 혼자 하기 (봇 대전)
+
+- 인원(1대1 · 2대2 · 3대3)과 난이도(쉬움 · 보통 · 어려움)를 고르면 바로 시작합니다. 나는 항상 빨강팀입니다.
+- 봇은 가장 가까운 적을 노리고, 거리에 따라 무기를 바꾸고, 움직이는 상대는 앞을 보고 던지며, 날아오는 눈덩이를 막습니다.
+- 난이도는 판단 속도, 조준 오차, 막기 확률, 예측 사격 정도로 나뉩니다.
+- `ESC`를 누르면 메뉴로 돌아갑니다.
+
+## 소스에서 실행 / 빌드
 
 ```bash
 npm install
-node server.js      # http://localhost:3000 (PORT 환경변수로 포트 변경)
-node build.js       # dist/snowfight.exe 생성 (Node 단일 실행 파일)
+npm start           # node server.js → http://localhost:3000 (PORT 환경변수로 포트 변경)
+npm test            # 봇끼리 3대3을 난이도별로 5분씩 빨리 돌려 라운드가 정상적으로 끝나는지 확인
+npm run build       # dist/snowfight.exe 생성 (Node 단일 실행 파일)
+npm run build:web   # docs/index.html 생성 (GitHub Pages용 혼자 하기 단일 파일)
 ```
 
-- `server.js` — 서버(이동·충돌·판정·라운드 진행). 체력 등 규칙은 상단 상수에서 조절
+- `game-core.js` — **규칙 엔진**(이동·충돌·판정·라운드·봇 AI). 서버와 브라우저가 같은 코드를 씁니다
+- `server.js` — 같이 하기 서버. 연결과 전송만 맡고 판정은 엔진에 맡깁니다
 - `game-data.js` — 무기와 스테이지 정의. 항목을 추가하면 새 무기/스테이지가 생깁니다
-- `public/index.html` — 클라이언트(캔버스 렌더링, 입력)
+- `public/index.html` — 클라이언트(캔버스 렌더링, 입력, 모드 선택)
 
-서버가 모든 판정을 처리(서버 권위)하므로 클라이언트 조작으로 치팅하기 어렵습니다.
+같이 하기에서는 서버가 모든 판정을 처리(서버 권위)하므로 클라이언트 조작으로 치팅하기 어렵습니다.
+혼자 하기는 같은 엔진을 브라우저 안에서 돌리므로 서버가 필요 없습니다.
 
 ## 만들면서 알게 된 것
 
 - **실시간 게임은 결국 '누가 진실을 갖고 있느냐'의 문제입니다.** 이동, 충돌, 판정을 모두 서버가 결정하게 하자 동기화 문제와 치팅 문제가 함께 풀렸습니다.
 - **규칙 하나가 게임의 성격을 바꿉니다.** 0.1초 막기, 체력 30, 아군 통과 같은 숫자를 조금씩 바꾸는 것만으로 공격적인 게임과 신중한 게임 사이를 오갔습니다.
 - **사람을 모으는 비용이 재미보다 먼저입니다.** 설치 없이 주소 하나로 들어오게 만든 게 가장 효과적인 기능이었습니다.
+- **서버를 '엔진'과 '전송'으로 나누니 혼자 하기가 공짜로 생겼습니다.** 판정 로직을 네트워크에서 떼어 내자, 같은 규칙을 브라우저 안에서 봇과 돌릴 수 있게 됐습니다.

@@ -1,5 +1,5 @@
 // 무기와 스테이지 정의. 여기만 고치면 새 무기/스테이지를 추가할 수 있습니다.
-// 체력은 server.js의 MAX_HP(30). 기본 눈덩이 dmg 2 = 15대 사망.
+// 체력은 game-core.js의 MAX_HP(30). 기본 눈덩이 dmg 2 = 15대 사망.
 
 const WEAPONS = [
   { name: '눈덩이',      desc: '균형형',                 cd: 0.45, speed: 560, life: 2.2, dmg: 2, r: 6,  n: 1, spread: 0 },
@@ -32,4 +32,5 @@ const STAGES = [
     { x: 900, y: 580, r: 26 } ] },
 ];
 
-module.exports = { WEAPONS, STAGES };
+if (typeof module === 'object' && module.exports) module.exports = { WEAPONS, STAGES }; // 서버(Node)
+else self.SnowData = { WEAPONS, STAGES };                                            // 브라우저(혼자 하기)

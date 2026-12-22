@@ -2,7 +2,7 @@
 const fs = require('fs'), { execSync } = require('child_process');
 const esbuild = require('esbuild');
 fs.mkdirSync('dist', { recursive: true });
-const html = fs.readFileSync('public/index.html', 'utf8');
+const html = require('./inline-html')(); // 혼자 하기용 엔진까지 포함
 esbuild.buildSync({
   entryPoints: ['server.js'], bundle: true, platform: 'node', format: 'cjs',
   outfile: 'dist/bundle.js', define: { EMBED_HTML: JSON.stringify(html) },
